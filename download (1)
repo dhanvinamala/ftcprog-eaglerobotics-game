@@ -1,0 +1,127 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+// I built this React app to teach the underclassmen robotics! 
+// This is gonna be my portfolio piece for colleges, let's hope it works 🤞
+// Using Tailwind and Framer Motion for the UI. - Highschooler Dev
+
+import React, { useState, useEffect } from 'react';
+import { AnimatePresence } from 'motion/react';
+import BackgroundGlow from './components/BackgroundGlow';
+import TitleScreen from './components/TitleScreen';
+import MapScreen from './components/MapScreen';
+import GameScreen from './components/GameScreen';
+import SkillCheck from './components/SkillCheck';
+import LeaderboardScreen from './components/LeaderboardScreen';
+import { systems } from './data/systems';
+import { useAuth } from './contexts/AuthContext';
+
+type Screen = 'title' | 'map' | 'game' | 'placement' | 'leaderboard';
+
+export default function App() {
+  const { user, userProgress, updateLocalProgress } = useAuth();
+  
+  const [currentScreen, setCurrentScreen] = useState<Screen>('title');
+  const [currentSystemId, setCurrentSystemId] = useState<number>(0);
+  const [completedSystems, setCompletedSystems] = useState<number[]>([]);
+  const [placementDone, setPlacementDone] = useState(false);
+  const [placementScore, setPlacementScore] = useState(0);
+
+  useEffect(() => {
+    if (userProgress) {
+      setCompletedSystems(userProgress.completedSystems || []);
+      setPlacementDone(userProgress.placementDone || false);
+      setPlacementScore(userProgress.placementScore || 0);
+    }
+  }, [userProgress]);
+
+  const handleStart = () => {
+    setCurrentScreen('map');
+  };
+
+  const handleSkillCheck = () => {
+    setCurrentScreen('placement');
+  };
+
+  const handlePlacementComplete = (score: number) => {
+    setPlacementDone(true);
+    setPlacementScore(score);
+    if (user) {
+      updateLocalProgress(completedSystems, true, score);
+    }
+    setCurrentScreen('map');
+  };
+
+  const handleSelectSystem = (id: number) => {
+    setCurrentSystemId(id);
+    setCurrentScreen('game');
+  };
+
+  const handleGameComplete = () => {
+    if (!completedSystems.includes(currentSystemId)) {
+      const newSystems = [...completedSystems, currentSystemId];
+      setCompletedSystems(newSystems);
+      if (user) {
+        updateLocalProgress(newSystems, placementDone, placementScore);
+      }
+    }
+    setCurrentScreen('map');
+  };
+
+  const currentSystem = systems.find(s => s.id === currentSystemId);
+
+  return (
+    <div className="relative w-full h-screen bg-[#06090F] overflow-hidden text-white font-exo select-none antialiased">
+      <BackgroundGlow />
+      
+      <AnimatePresence mode="wait">
+        {currentScreen === 'title' && (
+          <TitleScreen 
+            key="title" 
+            onStart={handleStart} 
+            onSkillCheck={handleSkillCheck} 
+            onLeaderboard={() => setCurrentScreen('leaderboard')}
+          />
+        )}
+        
+        {currentScreen === 'map' && (
+          <MapScreen 
+            key="map" 
+            completedSystems={completedSystems} 
+            placementDone={placementDone}
+            onSelectSystem={handleSelectSystem}
+            onSkillCheck={handleSkillCheck}
+            onBack={() => setCurrentScreen('title')}
+          />
+        )}
+
+        {currentScreen === 'placement' && (
+          <SkillCheck 
+            key="placement"
+            onComplete={handlePlacementComplete}
+            onBack={() => setCurrentScreen(placementDone ? 'map' : 'title')}
+          />
+        )}
+
+        {currentScreen === 'game' && currentSystem && (
+          <GameScreen 
+            key="game"
+            chapter={currentSystem}
+            onComplete={handleGameComplete}
+            onBack={() => setCurrentScreen('map')}
+          />
+        )}
+
+        {currentScreen === 'leaderboard' && (
+          <LeaderboardScreen
+            key="leaderboard"
+            onBack={() => setCurrentScreen('title')}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+

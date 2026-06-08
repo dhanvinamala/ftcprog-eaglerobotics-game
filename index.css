@@ -1,0 +1,97 @@
+import { Chapter } from '../../types';
+
+export const chapter8: Chapter = {
+  id: 7,
+  name: 'Advanced Autonomous',
+  island: 'Drift Spire',
+  emoji: '🗺',
+  color: '#00D4FF',
+  subtitle: 'Roadrunner · Odometry · Splines',
+  steps: [
+    { 
+      type: 'story', 
+      id: 'c8_s1', 
+      speaker: 'ZEPHYR', 
+      text: 'Drift Spire. How does a robot know where it is? Not just how far a motor turned, but its exact physical X/Y coordinates on the competition mat.',
+      choices: [
+        { label: 'We calculate it based on the drive wheels.', response: 'That is what rookies assume. But calculations based on wheels that carry weight deceive you. To know the absolute truth, you must track position without driving.' }
+      ]
+    },
+    { 
+      type: 'story', 
+      id: 'c8_s2', 
+      speaker: 'ZEPHYR', 
+      text: 'You need Dead Wheels. And you need complex calculus to trace the curves.' 
+    },
+    
+    // Info 1
+    {
+      type: 'info',
+      id: 'c8_i1',
+      title: 'Odometry & Dead Wheels',
+      content: 'Because driving wheels experience friction and severe slippage upon sudden acceleration, relying on them for measurement is inherently flawed.\n\n**Odometry** instead uses unpowered "dead wheels" connected to high-resolution optical encoders. These wheels are attached to springs that press them directly into the ground but do *not* drive the robot.\n\nBecause they aren\'t subjected to aggressive motor torque, they NEVER slip. They freely roll along the foam mat, giving pinpoint accurate tracking of the robot\'s field position under any duress.',
+      code: '// Tracking the Robot\'s absolute position via Odometry\n// In FTC libraries like RoadRunner, position is tracked as a Pose2d\n\n// X: 36 inches, Y: -60 inches, Heading: 90 degrees\nPose2d startingPose = new Pose2d(36, -60, Math.toRadians(90));'
+    },
+    {
+      type: 'drill',
+      id: 'c8_d1',
+      question: 'Why are odometry "dead wheels" drastically more accurate than reading encoders built into the standard drive motors?',
+      options: [
+        'They process data faster over I2C ports.', 
+        'Because they are not powered by motors or enduring high torque, they don\'t lose accurate track under heavy acceleration bursts or collisions.', 
+        'They communicate directly with satellites.', 
+        'They use laser tracking against the field walls.'
+      ],
+      answer: 1,
+      explanation: 'When a robot accelerates aggressively or hits another robot, the heavy drive wheels can slip against the mat. Dead wheels just glide freely, maintaining a perfect measurement of physical travel.'
+    },
+
+    // Info 2
+    {
+      type: 'info',
+      id: 'c8_i2',
+      title: 'RoadRunner Trajectories',
+      content: 'Once you have exact X/Y tracking setup (via dead wheels), you need a cohesive way to navigate gracefully between those coordinates without harsh stops.\n\nThe calculus library **RoadRunner** is the gold standard in FTC. You define a trajectory, and the robot automatically generates a smooth math curve—a Spline—optimizing acceleration and deceleration across all 4 mecanum wheels so it maintains momentum.',
+      code: 'Trajectory myTraj = drive.trajectoryBuilder(startPose)\n    // Travel in an elegant curved arc to x:10, y:10, finishing facing 0 degrees\n    .splineTo(new Vector2d(10, 10), Math.toRadians(0))\n    .build();\n\n// Once the path math is compiled, execute the instruction!\ndrive.followTrajectory(myTraj);'
+    },
+    {
+      type: 'mission',
+      id: 'c8_m1',
+      title: 'Spline Navigation',
+      missionType: 'fill',
+      prompt: 'Complete this conceptual RoadRunner trajectory builder snippet that glides to coordinate (24, 24).',
+      referenceCode: 'Trajectory tr = drive.trajectoryBuilder(pose).splineTo(new Vector2d(0, 0), 0).build();\ndrive.followTrajectory(tr);',
+      template: 'Trajectory rushMid = drive.________(startPose)\n    // Draw an arc toward center field\n    .________(new Vector2d(24, 24), Math.toRadians(90))\n    .build();\n\n// Command the chassis to trace the arc\ndrive.________(rushMid);',
+      answers: ['trajectoryBuilder', 'splineTo', 'followTrajectory'],
+      hints: [
+        'Initialize the builder factory.',
+        'Use the spline method, not the line method.',
+        'Execute the trajectory.'
+      ]
+    },
+
+    // Info 3
+    {
+      type: 'info',
+      id: 'c8_i3',
+      title: 'Action Sequences (Multitasking)',
+      content: 'True dominance in autonomous requires multitasking. RoadRunner allows you to weave hardware commands directly into the trajectory so the robot operates features seamlessly *while continuously moving*.\n\nUsing `.addDisplacementMarker()`, you can instruct the arm to lift precisely when the robot is half way to the backdrop, completely shaving seconds off your extremely tight 30-second time limit.',
+      code: 'Trajectory traj = drive.trajectoryBuilder(startPose)\n    .splineTo(new Vector2d(30, 30), Math.toRadians(90))\n    \n    // This code runs simultaneously when tracking hits this exact coordinate!\n    .addDisplacementMarker(() -> {\n         liftSystem.raiseToTarget();\n    })\n    \n    .forward(10)\n    .build();'
+    },
+    {
+      type: 'drill',
+      id: 'c8_d2',
+      question: 'What is the massive strategic advantage of adding displacement markers to a trajectory sequence?',
+      options: [
+        'To paint physical markers on the floor.', 
+        'To execute parallel actions (like lifting a massive heavy arm) while the robot is navigating in motion, drastically saving time.', 
+        'To force an emergency stop mechanism.', 
+        'To override driver controller values.'
+      ],
+      answer: 1,
+      explanation: 'Displacement markers let you weave external functions into the movement plan so that your robot can multi-task in the 30-second autonomous window. Time is your most precious resource.'
+    },
+    
+    { type: 'story', id: 'c8_s3', speaker: 'ZEPHYR', text: 'Position locked. Spline traced successfully. True spatial awareness is yours.' }
+  ]
+};

@@ -1,0 +1,114 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { onAuthStateChanged, User, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+
+interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  signInWithGoogle: () => Promise<void>;
+  logOut: () => Promise<void>;
+  userProgress: UserProgress | null;
+  updateLocalProgress: (systems: number[], placementDone: boolean, placementScore: number) => Promise<void>;
+}
+
+export interface UserProgress {
+  displayName: string;
+  photoURL: string;
+  completedSystems: number[];
+  placementDone: boolean;
+  placementScore: number;
+  totalCompleted: number;
+  updatedAt: any;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [userProgress, setUserProgress] = useState<UserProgress | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      setLoading(false);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      const docRef = doc(db, 'users', user.uid);
+      const unsubscribeUser = onSnapshot(docRef, (snapshot) => {
+        if (snapshot.exists()) {
+          setUserProgress(snapshot.data() as UserProgress);
+        } else {
+          // Initialize user progress
+          const initData: UserProgress = {
+            displayName: user.displayName || 'Anonymous',
+            photoURL: user.photoURL || '',
+            completedSystems: [],
+            placementDone: false,
+            placementScore: 0,
+            totalCompleted: 0,
+            updatedAt: serverTimestamp()
+          };
+          setDoc(docRef, initData).catch(err => {
+            handleFirestoreError(err, OperationType.CREATE, 'users');
+          });
+        }
+      }, (error) => {
+        handleFirestoreError(error, OperationType.GET, 'users');
+      });
+      return unsubscribeUser;
+    } else {
+      setUserProgress(null);
+    }
+  }, [user]);
+
+  const signInWithGoogle = async () => {
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const logOut = async () => {
+    await signOut(auth);
+  };
+
+  const updateLocalProgress = async (systems: number[], placementDone: boolean, placementScore: number) => {
+    if (!user) return;
+    try {
+      const docRef = doc(db, 'users', user.uid);
+      await setDoc(docRef, {
+        displayName: user.displayName || 'Anonymous',
+        photoURL: user.photoURL || '',
+        completedSystems: systems,
+        placementDone,
+        placementScore,
+        totalCompleted: systems.length,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, 'users');
+    }
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, loading, signInWithGoogle, logOut, userProgress, updateLocalProgress }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}
